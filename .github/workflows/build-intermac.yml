@@ -55,8 +55,8 @@ jobs:
         env:
           ZIELE: ${{ inputs.ziele }}
         run: |
-          # macos-14 wird am 02.11.2026 abgeschaltet; macos-26 ist ein arm64-Runner, wie in Upstream 1.5.5.
-          arm='{"target":"aarch64-apple-darwin","os":"macos-26","arch":"arm64","vcpkg-triplet":"arm64-osx","extra-build-args":"--screencapturekit"}'
+          # macos-14 wird am 02.11.2026 abgeschaltet; macos-15 ist ein arm64-Runner.
+          arm='{"target":"aarch64-apple-darwin","os":"macos-15","arch":"arm64","vcpkg-triplet":"arm64-osx","extra-build-args":"--screencapturekit"}'
           # Intel-Runner; GitHub stellt ihn laut Ankündigung bis Herbst 2027 bereit.
           x64='{"target":"x86_64-apple-darwin","os":"macos-15-intel","arch":"x64","vcpkg-triplet":"x64-osx","extra-build-args":""}'
           windows=false
