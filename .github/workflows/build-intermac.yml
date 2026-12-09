@@ -1,8 +1,9 @@
 # Baut den Intermac-Fernwartungs-Client (RustDesk, AGPL-3.0) für genau eine Umgebung.
 # Server, Schlüssel und API-Adresse kommen ausschließlich aus dem GitHub-Environment (Variablen/Secrets
 # RUSTDESK_HOST, RUSTDESK_KEY, RUSTDESK_API); im Code und in dieser Datei steht nichts davon.
-# Die Jobs sind aus .github/workflows/flutter-build.yml (Upstream, Tag 1.5.3) auf Windows x64 und macOS (arm64, x64) gekürzt.
+# Die Jobs sind aus .github/workflows/flutter-build.yml (Upstream, Tag 1.5.5) auf Windows x64 und macOS (arm64, x64) gekürzt.
 # Branding (Name, Icons, Logo) und die eigene Update-Prüfung baut .github/scripts/apply-intermac-branding.py ein.
+# Die Eingabe „ziele“ wählt, was gebaut wird: alle, nur Windows oder nur ein Mac.
 name: Intermac Fernwartung bauen
 
 on:
@@ -16,6 +17,16 @@ on:
         options:
           - dev
           - de
+      ziele:
+        description: Ziele
+        type: choice
+        required: true
+        default: alle
+        options:
+          - alle
+          - windows
+          - mac-arm64
+          - mac-x64
 
 permissions:
   contents: read
@@ -30,15 +41,45 @@ env:
   FLUTTER_MACOS_ARM_VERSION: "3.44.9"
   VCPKG_BINARY_SOURCES: "clear;x-gha,readwrite"
   VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
-  VERSION: "1.5.3"
+  VERSION: "1.5.5"
 
 jobs:
+  planen:
+    name: Ziele festlegen
+    runs-on: ubuntu-latest
+    outputs:
+      windows: ${{ steps.plan.outputs.windows }}
+      mac: ${{ steps.plan.outputs.mac }}
+    steps:
+      - id: plan
+        env:
+          ZIELE: ${{ inputs.ziele }}
+        run: |
+          # macos-14 wird am 02.11.2026 abgeschaltet; macos-latest ist ein arm64-Runner.
+          arm='{"target":"aarch64-apple-darwin","os":"macos-latest","arch":"arm64","vcpkg-triplet":"arm64-osx","extra-build-args":"--screencapturekit"}'
+          # Intel-Runner; GitHub stellt ihn laut Ankündigung bis Herbst 2027 bereit.
+          x64='{"target":"x86_64-apple-darwin","os":"macos-15-intel","arch":"x64","vcpkg-triplet":"x64-osx","extra-build-args":""}'
+          windows=false
+          mac='[]'
+          case "$ZIELE" in
+            alle) windows=true; mac="[$arm,$x64]" ;;
+            windows) windows=true ;;
+            mac-arm64) mac="[$arm]" ;;
+            mac-x64) mac="[$x64]" ;;
+            *) echo "::error::Unbekanntes Ziel: $ZIELE"; exit 1 ;;
+          esac
+          echo "Ziele: $ZIELE (Windows: $windows)"
+          echo "windows=$windows" >> "$GITHUB_OUTPUT"
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+
   pruefen:
     name: Werte der Umgebung prüfen
     runs-on: ubuntu-latest
     environment: ${{ inputs.umgebung }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
       - name: Prüfen (ohne Ausgabe der Werte)
         env:
           RUSTDESK_HOST: ${{ vars.RUSTDESK_HOST }}
@@ -52,6 +93,8 @@ jobs:
     uses: ./.github/workflows/bridge.yml
 
   build-RustDeskTempTopMostWindow:
+    needs: planen
+    if: ${{ needs.planen.outputs.windows == 'true' }}
     uses: ./.github/workflows/third-party-RustDeskTempTopMostWindow.yml
     with:
       upload-artifact: true
@@ -62,7 +105,8 @@ jobs:
 
   windows-x64:
     name: Windows x64 (portable EXE)
-    needs: [pruefen, build-RustDeskTempTopMostWindow, generate-bridge]
+    needs: [planen, pruefen, build-RustDeskTempTopMostWindow, generate-bridge]
+    if: ${{ needs.planen.outputs.windows == 'true' }}
     runs-on: windows-2022
     environment: ${{ inputs.umgebung }}
     env:
@@ -79,6 +123,7 @@ jobs:
       - name: Checkout source code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
+          persist-credentials: false
           submodules: recursive
 
       - name: Server-Voreinstellung einbauen
@@ -119,6 +164,8 @@ jobs:
           flutter doctor -v
           flutter precache --windows
           Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
+          # Das Release „main“ wird an Ort und Stelle ersetzt: eine neue Engine braucht hier ihre Prüfsumme.
+          if ((Get-FileHash windows-x64-release.zip -Algorithm SHA256).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'windows-x64-release.zip: SHA-256 mismatch' }
           Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
           mv -Force windows-x64-release/*  C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
 
@@ -176,6 +223,7 @@ jobs:
 
           # Download usbmmidd_v2.zip and extract it to ./rustdesk
           Invoke-WebRequest -Uri https://github.com/rustdesk-org/rdev/releases/download/usbmmidd_v2/usbmmidd_v2.zip -OutFile usbmmidd_v2.zip
+          if ((Get-FileHash usbmmidd_v2.zip -Algorithm SHA256).Hash -ne '629b51e9944762bae73948171c65d09a79595cf4c771a82ebc003fbba5b24f51') { throw 'usbmmidd_v2.zip: SHA-256 mismatch' }
           Expand-Archive usbmmidd_v2.zip -DestinationPath .
           Remove-Item -Path usbmmidd_v2\Win32 -Recurse
           Remove-Item -Path "usbmmidd_v2\deviceinstaller64.exe", "usbmmidd_v2\deviceinstaller.exe", "usbmmidd_v2\usbmmidd.bat"
@@ -185,12 +233,12 @@ jobs:
           try {
             Invoke-WebRequest -Uri https://github.com/rustdesk/hbb_common/releases/download/driver/rustdesk_printer_driver_v4-1.4.zip -OutFile rustdesk_printer_driver_v4-1.4.zip
             Invoke-WebRequest -Uri https://github.com/rustdesk/hbb_common/releases/download/driver/printer_driver_adapter.zip -OutFile printer_driver_adapter.zip
-            Invoke-WebRequest -Uri https://github.com/rustdesk/hbb_common/releases/download/driver/sha256sums -OutFile sha256sums
 
-            # Check and move the files
-            $checksum_driver = (Select-String -Path .\sha256sums -Pattern '^([a-fA-F0-9]{64}) \*rustdesk_printer_driver_v4-1.4\.zip$').Matches.Groups[1].Value
+            # Die Prüfsummen stehen hier und nicht in einer Datei aus demselben Release: Wer die Dateien
+            # austauscht, kann so nicht auch deren Prüfsummen austauschen.
+            $checksum_driver = 'c4cf4d3b48c4d9079b243edc43bb1db03b076282bc259c9f49883e9db20fa8b5'
             $downloadsum_driver = Get-FileHash -Path rustdesk_printer_driver_v4-1.4.zip -Algorithm SHA256
-            $checksum_adapter = (Select-String -Path .\sha256sums -Pattern '^([a-fA-F0-9]{64}) \*printer_driver_adapter\.zip$').Matches.Groups[1].Value
+            $checksum_adapter = 'e90e5d52c8807b4c6293c78a52479338715e0bf396b1b34802777b8c452e6781'
             $downloadsum_adapter = Get-FileHash -Path printer_driver_adapter.zip -Algorithm SHA256
             if ($checksum_driver -eq $downloadsum_driver.Hash -and $checksum_adapter -eq $downloadsum_adapter.Hash) {
                 Write-Output "rustdesk_printer_driver_v4-1.4, checksums match, extract the file."
@@ -200,9 +248,12 @@ jobs:
                 Expand-Archive printer_driver_adapter.zip -DestinationPath .
                 mv -Force .\printer_driver_adapter.dll ./rustdesk
             } elseif ($checksum_driver -ne $downloadsum_driver.Hash) {
-                Write-Output "rustdesk_printer_driver_v4-1.4, checksums do not match, ignore the file."
+                # `exit`, nicht `throw`: das catch darunter würde sonst ohne Druckertreiber weiterbauen.
+                Write-Output "::error::rustdesk_printer_driver_v4-1.4.zip: SHA-256 mismatch"
+                exit 1
             } else {
-                Write-Output "printer_driver_adapter.dll, checksums do not match, ignore the file."
+                Write-Output "::error::printer_driver_adapter.zip: SHA-256 mismatch"
+                exit 1
             }
           } catch {
               Write-Host "Ingore the printer driver error."
@@ -250,29 +301,14 @@ jobs:
 
   macos:
     name: macOS ${{ matrix.job.arch }} (DMG)
-    needs: [pruefen, generate-bridge]
+    needs: [planen, pruefen, generate-bridge]
+    if: ${{ needs.planen.outputs.mac != '[]' }}
     runs-on: ${{ matrix.job.os }}
     environment: ${{ inputs.umgebung }}
     strategy:
       fail-fast: false
       matrix:
-        job:
-          # macos-14 wird am 02.11.2026 abgeschaltet; macos-15 ist ein arm64-Runner.
-          - {
-              target: aarch64-apple-darwin,
-              os: macos-15,
-              arch: arm64,
-              vcpkg-triplet: arm64-osx,
-              extra-build-args: "--screencapturekit",
-            }
-          # Intel-Runner; GitHub stellt ihn laut Ankündigung bis Herbst 2027 bereit.
-          - {
-              target: x86_64-apple-darwin,
-              os: macos-15-intel,
-              arch: x64,
-              vcpkg-triplet: x64-osx,
-              extra-build-args: "",
-            }
+        job: ${{ fromJSON(needs.planen.outputs.mac) }}
     env:
       TARGET: ${{ matrix.job.target }}
       VCPKG_TRIPLET: ${{ matrix.job.vcpkg-triplet }}
@@ -287,6 +323,7 @@ jobs:
       - name: Checkout source code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
+          persist-credentials: false
           submodules: recursive
 
       - name: Server-Voreinstellung einbauen
@@ -314,6 +351,7 @@ jobs:
         run: |
           # NASM 2.16.x aus dem offiziellen Release (nicht `brew install nasm`: das ist 3.x und inkompatibel).
           wget https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip
+          echo "0d29bcd8a5fc617333f4549c7c1f93d1866a4a0915c40359e0a8585bb1a5aa75  nasm-2.16.03-macosx.zip" | shasum -a 256 -c -
           unzip nasm-2.16.03-macosx.zip
           sudo cp nasm-2.16.03/nasm /usr/local/bin/nasm
           nasm --version

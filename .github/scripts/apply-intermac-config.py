@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Belegt den RustDesk-Client mit unseren Servern vor und schaltet die Update-Prüfung ab.
+"""Belegt den RustDesk-Client mit unseren Servern vor, blendet Kamera, Terminal und TCP-Tunneling im Menü aus
+und schaltet die Update-Prüfung ab.
 
 Liest RUSTDESK_HOST, RUSTDESK_KEY und RUSTDESK_API aus der Umgebung (im Workflow aus dem GitHub-Environment).
 Die Werte stehen weder im Code noch im Workflow und werden nie ausgegeben.
@@ -24,6 +25,11 @@ CONFIG_RS = Path("libs/hbb_common/src/config.rs")
 COMMON_RS = Path("src/common.rs")
 
 OVERWRITE_OLD = "pub static ref OVERWRITE_SETTINGS: RwLock<HashMap<String, String>> = Default::default();"
+BUILTIN_OLD = "pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = Default::default();"
+# Menüeinträge der steuernden Seite (Kontextmenü der Geräte, Verbindungsseite, Symbolleiste). Die Oberfläche liest sie über
+# mainGetBuildinOption, also aus BUILTIN_SETTINGS und nicht aus OVERWRITE_SETTINGS. Nur die Menüs: Der Rechner nimmt
+# Terminal-Verbindungen weiter an (enable-terminal), und rustdesk://terminal/<ID> öffnet sie auch bei ausgeblendetem Eintrag.
+HIDDEN_MENUS = ("hide-view-camera-menu", "hide-terminal-menu", "hide-tcp-tunneling-menu")
 UPDATE_OLD = "pub fn check_software_update() {\n    if is_custom_client() {"
 UPDATE_NEW = "pub fn check_software_update() {\n    if true {"
 
@@ -65,9 +71,15 @@ def main() -> None:
         f'        ("api-server".to_owned(), "{api}".to_owned()),\n'
         "    ]));"
     )
+    builtin_new = (
+        "pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([\n"
+        + "".join(f'        ("{name}".to_owned(), "Y".to_owned()),\n' for name in HIDDEN_MENUS)
+        + "    ]));"
+    )
     replace_once(CONFIG_RS, OVERWRITE_OLD, overwrite_new)
+    replace_once(CONFIG_RS, BUILTIN_OLD, builtin_new)
     replace_once(COMMON_RS, UPDATE_OLD, UPDATE_NEW)
-    print("Server-Voreinstellung gesetzt, Update-Prüfung abgeschaltet.")
+    print("Server-Voreinstellung gesetzt, Menüeinträge ausgeblendet, Update-Prüfung abgeschaltet.")
 
 
 if __name__ == "__main__":
