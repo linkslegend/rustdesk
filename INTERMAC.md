@@ -11,11 +11,13 @@ Der Upstream-Quelltext ist im Repository unverändert; alle Änderungen werden b
 - `.github/workflows/build-intermac.yml`: eigener, auf Windows x64 und macOS (arm64, x64) gekürzter Build-Workflow; die Eingabe „ziele“ wählt alle oder ein einzelnes Ziel. Im macOS-Job wird die App nach dem Bauen ad-hoc signiert
   (`codesign --force --deep --sign -`) und die Signatur in der fertigen DMG geprüft.
   Die übrigen Upstream-Workflows sind entfernt.
+- `.github/scripts/build-intermac-mac-arm64.sh`: baut das macOS-arm64-DMG lokal mit denselben Schritten wie der
+  Workflow, falls GitHub keinen arm64-Runner zuteilt.
 - `.github/scripts/apply-intermac-config.py`: wird beim Build ausgeführt und
   - belegt `OVERWRITE_SETTINGS` (`libs/hbb_common/src/config.rs`) mit ID-Server, öffentlichem Schlüssel und API-Server,
-  - blendet im Menü die Einträge „Kamera ansehen“, „Terminal“ und „TCP-Tunneling“ aus (`hide-view-camera-menu`, `hide-terminal-menu`,
-    `hide-tcp-tunneling-menu` in `BUILTIN_SETTINGS`, `libs/hbb_common/src/config.rs`). Das betrifft nur die Menüs des steuernden Clients;
-    Verbindungen zu einem Rechner und `rustdesk://terminal/<ID>` bleiben möglich,
+  - blendet im Menü die Einträge „Kamera ansehen“ und „TCP-Tunneling“ aus (`hide-view-camera-menu`, `hide-tcp-tunneling-menu` in
+    `BUILTIN_SETTINGS`, `libs/hbb_common/src/config.rs`). Das betrifft nur die Menüs des steuernden Clients und sperrt keine
+    Verbindungen,
   - schaltet die Update-Prüfung gegen rustdesk.com ab (`check_software_update` in `src/common.rs`).
   Die Werte kommen aus den Variablen/Secrets `RUSTDESK_HOST`, `RUSTDESK_KEY`, `RUSTDESK_API` des GitHub-Environments
   und stehen nicht im Repository.

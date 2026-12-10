@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Belegt den RustDesk-Client mit unseren Servern vor, blendet Kamera, Terminal und TCP-Tunneling im Menü aus
+"""Belegt den RustDesk-Client mit unseren Servern vor, blendet Kamera und TCP-Tunneling im Menü aus
 und schaltet die Update-Prüfung ab.
 
 Liest RUSTDESK_HOST, RUSTDESK_KEY und RUSTDESK_API aus der Umgebung (im Workflow aus dem GitHub-Environment).
@@ -27,9 +27,9 @@ COMMON_RS = Path("src/common.rs")
 OVERWRITE_OLD = "pub static ref OVERWRITE_SETTINGS: RwLock<HashMap<String, String>> = Default::default();"
 BUILTIN_OLD = "pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = Default::default();"
 # Menüeinträge der steuernden Seite (Kontextmenü der Geräte, Verbindungsseite, Symbolleiste). Die Oberfläche liest sie über
-# mainGetBuildinOption, also aus BUILTIN_SETTINGS und nicht aus OVERWRITE_SETTINGS. Nur die Menüs: Der Rechner nimmt
-# Terminal-Verbindungen weiter an (enable-terminal), und rustdesk://terminal/<ID> öffnet sie auch bei ausgeblendetem Eintrag.
-HIDDEN_MENUS = ("hide-view-camera-menu", "hide-terminal-menu", "hide-tcp-tunneling-menu")
+# mainGetBuildinOption, also aus BUILTIN_SETTINGS und nicht aus OVERWRITE_SETTINGS. Nur die Menüs, keine Sperre. Terminal bleibt
+# sichtbar: Es ist derselbe Build für Kunden und Supporter.
+HIDDEN_MENUS = ("hide-view-camera-menu", "hide-tcp-tunneling-menu")
 UPDATE_OLD = "pub fn check_software_update() {\n    if is_custom_client() {"
 UPDATE_NEW = "pub fn check_software_update() {\n    if true {"
 
