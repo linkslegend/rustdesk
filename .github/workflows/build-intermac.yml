@@ -3,7 +3,8 @@
 # RUSTDESK_HOST, RUSTDESK_KEY, RUSTDESK_API); im Code und in dieser Datei steht nichts davon.
 # Die Jobs sind aus .github/workflows/flutter-build.yml (Upstream, Tag 1.5.5) auf Windows x64 und macOS (arm64, x64) gekürzt.
 # Branding (Name, Icons, Logo) und die eigene Update-Prüfung baut .github/scripts/apply-intermac-branding.py ein.
-# Die Eingabe „ziele“ wählt, was gebaut wird: alle, nur Windows oder nur ein Mac.
+# Die Eingabe „ziele“ wählt, was gebaut wird: alle, nur Windows oder nur ein Mac. „alle“ ist Windows x64 und macOS x64:
+# GitHub teilt dem Fork keine arm64-Runner zu, arm64 baut .github/scripts/build-intermac-mac-arm64.sh lokal.
 name: Intermac Fernwartung bauen
 
 on:
@@ -62,7 +63,7 @@ jobs:
           windows=false
           mac='[]'
           case "$ZIELE" in
-            alle) windows=true; mac="[$arm,$x64]" ;;
+            alle) windows=true; mac="[$x64]" ;;
             windows) windows=true ;;
             mac-arm64) mac="[$arm]" ;;
             mac-x64) mac="[$x64]" ;;

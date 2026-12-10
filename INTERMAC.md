@@ -8,11 +8,11 @@ dem Namen „Intermac Fernwartung“ weitergegeben werden.
 
 Der Upstream-Quelltext ist im Repository unverändert; alle Änderungen werden beim Build von Skripten eingespielt:
 
-- `.github/workflows/build-intermac.yml`: eigener, auf Windows x64 und macOS (arm64, x64) gekürzter Build-Workflow; die Eingabe „ziele“ wählt alle oder ein einzelnes Ziel. Im macOS-Job wird die App nach dem Bauen ad-hoc signiert
+- `.github/workflows/build-intermac.yml`: eigener, auf Windows x64 und macOS (arm64, x64) gekürzter Build-Workflow; die Eingabe „ziele“ wählt alle (Windows x64 und macOS x64, arm64 wird lokal gebaut) oder ein einzelnes Ziel. Im macOS-Job wird die App nach dem Bauen ad-hoc signiert
   (`codesign --force --deep --sign -`) und die Signatur in der fertigen DMG geprüft.
   Die übrigen Upstream-Workflows sind entfernt.
 - `.github/scripts/build-intermac-mac-arm64.sh`: baut das macOS-arm64-DMG lokal mit denselben Schritten wie der
-  Workflow, falls GitHub keinen arm64-Runner zuteilt.
+  Workflow, weil GitHub keinen arm64-Runner zuteilt.
 - `.github/scripts/apply-intermac-config.py`: wird beim Build ausgeführt und
   - belegt `OVERWRITE_SETTINGS` (`libs/hbb_common/src/config.rs`) mit ID-Server, öffentlichem Schlüssel und API-Server,
   - blendet im Menü die Einträge „Kamera ansehen“ und „TCP-Tunneling“ aus (`hide-view-camera-menu`, `hide-tcp-tunneling-menu` in
