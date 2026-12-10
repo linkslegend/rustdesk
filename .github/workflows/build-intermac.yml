@@ -341,7 +341,9 @@ jobs:
 
       - name: Install build runtime
         run: |
-          brew install llvm create-dmg
+          # Ohne llvm: für Intel-Macs gibt es kein fertiges Paket mehr, Homebrew übersetzt es
+          # dann stundenlang. Benutzt wird es ohnehin nicht (keg-only, libclang kommt aus Xcode).
+          brew install create-dmg
           if command -v pkg-config &>/dev/null; then
               echo "pkg-config is already installed"
           else
